@@ -1,4 +1,4 @@
-# Despliegue en Railway
+|# Despliegue en Railway
 
 Railway despliega **un único servicio web** (el backend FastAPI, que también
 sirve el frontend) + **PostgreSQL** y **Redis** gestionados. Railway da

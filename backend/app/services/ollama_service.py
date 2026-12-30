@@ -67,6 +67,26 @@ class OllamaService:
             data = resp.json()
             return (data.get("response") or "").strip(), data.get("context")
 
+    async def _generate_openai(self, prompt: str) -> str:
+        """Genera texto vía una API compatible con OpenAI (Groq, OpenRouter…)."""
+        base = settings.LLM_API_BASE.rstrip("/")
+        payload = {
+            "model": settings.LLM_MODEL,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.3,
+            "max_tokens": 120,
+        }
+        headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
+        timeout = httpx.Timeout(self.timeout, connect=_CONNECT_TIMEOUT_SECONDS)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            resp = await client.post(f"{base}/chat/completions", json=payload, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+            return (data["choices"][0]["message"]["content"] or "").strip()
+
     @staticmethod
     def _build_prompt(
         glosses: List[str], history: List[str], entities: Dict[str, str]
@@ -93,16 +113,30 @@ class OllamaService:
             return "", kv
         history = history or []
         entities = entities or {}
+        prompt = self._build_prompt(glosses, history, entities)
+        provider = settings.LLM_PROVIDER.lower()
 
-        # Desactivado por configuración (p. ej. Railway sin Ollama) -> fallback directo.
-        if not settings.OLLAMA_ENABLED:
-            return self._local_fallback(glosses, entities), kv
-
-        # Circuit breaker: si Ollama falló hace poco, no esperamos; vamos al fallback.
+        # Circuit breaker común: si el LLM falló hace poco, vamos al fallback.
         if time.monotonic() < self._down_until:
             return self._local_fallback(glosses, entities), kv
 
-        prompt = self._build_prompt(glosses, history, entities)
+        # ---- API compatible OpenAI (Groq, OpenRouter…) ----
+        if provider == "openai":
+            if not settings.LLM_API_KEY:
+                return self._local_fallback(glosses, entities), kv
+            try:
+                text = await self._generate_openai(prompt)
+                if text:
+                    return text.splitlines()[0].strip().strip('"'), None
+            except Exception as exc:  # pragma: no cover
+                self._down_until = time.monotonic() + _DOWN_COOLDOWN_SECONDS
+                logger.warning("LLM (openai) no disponible ({}). Fallback {}s.",
+                               exc, _DOWN_COOLDOWN_SECONDS)
+            return self._local_fallback(glosses, entities), kv
+
+        # ---- Ollama ----
+        if not settings.OLLAMA_ENABLED:
+            return self._local_fallback(glosses, entities), kv
         try:
             text, new_kv = await self._generate(prompt, kv)
             if text:
@@ -134,6 +168,10 @@ class OllamaService:
         return sentence
 
     async def health(self) -> bool:
+        provider = settings.LLM_PROVIDER.lower()
+        if provider == "openai":
+            # Disponible si hay clave configurada (evita latencia de un ping).
+            return bool(settings.LLM_API_KEY)
         if not settings.OLLAMA_ENABLED:
             return False
         try:

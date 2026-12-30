@@ -30,8 +30,17 @@ class Settings(BaseSettings):
     # Redis (backend del Context Agent / KV Cache)
     REDIS_URL: str = "redis://redis:6379/0"
 
-    # Ollama
-    OLLAMA_ENABLED: bool = True          # ponlo en false donde no haya Ollama (p. ej. Railway)
+    # ---- Proveedor de LLM ----
+    # "openai"  -> API compatible OpenAI (Groq, OpenRouter, etc.)
+    # "ollama"  -> Ollama local/propio (deshabilitado por defecto)
+    LLM_PROVIDER: str = "openai"
+    # Para LLM_PROVIDER=openai (Groq sirve Llama 3.1/3.3, gratis y rápido):
+    LLM_API_BASE: str = "https://api.groq.com/openai/v1"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = "llama-3.1-8b-instant"
+
+    # Ollama (deshabilitado por defecto)
+    OLLAMA_ENABLED: bool = False
     OLLAMA_HOST: str = "http://ollama:11434"
     OLLAMA_MODEL: str = "llama3.1"
     OLLAMA_TIMEOUT: int = 60

@@ -46,8 +46,6 @@ services:
     ports: !reset []
   redis:
     ports: !reset []
-  ollama:
-    ports: !reset []
 
 volumes:
   caddy_data:

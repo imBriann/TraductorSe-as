@@ -90,8 +90,7 @@ curl http://localhost:8000/api/v1/health/full   # estado de redis/ollama/modelo
 ### Backend
 
 ```bash
-cd backend
-python -m venv .venv
+cd backendx python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
@@ -107,27 +106,18 @@ uvicorn app.main:app --reload --port 8000
 > almacén en memoria y el Agente Semántico un *fallback* gramatical local.
 > **PostgreSQL es obligatorio** para el historial.
 
-### Frontend (modo local)
+### Frontend
 
-En desarrollo local **el propio backend sirve el frontend**: cuando existe el
-directorio `frontend/`, FastAPI lo monta en `/`. No necesitas un segundo
-servidor ni configurar proxy.
+El frontend es estático. Para desarrollo, sírvelo y apunta el proxy al backend
+(o usa el `nginx.conf` incluido). Una opción rápida:
 
+```bash
+cd frontend
+python -m http.server 3000
 ```
-uvicorn app.main:app --reload --port 8000   # sirve API + frontend
-# Abre:  http://localhost:8000
-```
 
-Así la app y la API comparten origen (`http://localhost:8000`), por lo que el
-WebSocket `/api/v1/ws/translate` y las rutas `/api/v1/...` funcionan sin proxy
-ni CORS.
-
-> **No uses** `python -m http.server` para el frontend en local: ese servidor
-> estático **no redirige** `/api` al backend y la traducción no funcionará
-> (verás 404 en `/api/v1/system/info` y en el WebSocket).
->
-> Puedes ubicar el frontend en otra ruta con la variable `FRONTEND_DIR`. En
-> Docker, Nginx sirve el frontend y este montaje se omite automáticamente.
+> Nota: servido así, las rutas `/api` no se redirigen. Usa el contenedor Nginx
+> (o configura un proxy) para que `/api` y `/api/v1/ws` lleguen al backend.
 
 ---
 
